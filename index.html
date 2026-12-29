@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>itsMarq</title>
+  <meta name="description" content="chill guy — itsmarq.xyz" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="canonical" href="https://itsmarq.xyz/" />
+
+  <!-- Monochrome SVG Favicon -->
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23050505'/%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%23ffffff' stroke-opacity='0.22' stroke-width='2'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-size='34' font-weight='700'%3EM%3C/text%3E%3C/svg%3E"
+  />
+
+  <!-- Open Graph / Link preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://itsmarq.xyz/" />
+  <meta property="og:site_name" content="itsMarq" />
+  <meta property="og:title" content="itsMarq" />
+  <meta property="og:description" content="chill guy" />
+  <meta property="og:image" content="https://itsmarq.xyz/assets/og-image.png" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="itsMarq" />
+  <meta name="twitter:description" content="chill guy" />
+  <meta name="twitter:image" content="https://itsmarq.xyz/assets/og-image.png" />
+
+  <!-- Fonts: Space Grotesk + Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Live monochrome space sky + optional grayscale video background -->
+  <div class="bg-layer" aria-hidden="true">
+    <canvas id="starfield"></canvas>
+    <video id="bg-video" autoplay loop muted playsinline preload="auto"></video>
+    <div class="bg-vignette"></div>
+    <div class="bg-ambient"></div>
+    <div class="bg-grain"></div>
+  </div>
+
+  <!-- Optional background music -->
+  <audio id="bg-audio" loop preload="auto"></audio>
+
+  <!-- Open, centered layout -->
+  <main class="page">
+    <header class="hero reveal">
+      <div class="nick-wrap">
+        <h1 id="profile-nick" class="nick">itsMarq</h1>
+      </div>
+      <p class="bio" aria-label="chill guy">
+        <span id="profile-bio"></span><span class="cursor" aria-hidden="true"></span>
+      </p>
+    </header>
+
+    <div class="pulse-divider reveal" style="--delay: 120ms;" aria-hidden="true">
+      <span class="divider-line"></span>
+      <span class="divider-dot"></span>
+      <span class="divider-line"></span>
+    </div>
+
+    <div id="categories-root" class="categories" aria-label="Links and profiles"></div>
+  </main>
+
+  <!-- Minimal floating audio controller -->
+  <div id="audio-control" class="audio-control" role="region" aria-label="Music controls">
+    <button
+      id="mute-btn"
+      class="audio-btn"
+      type="button"
+      aria-label="Play or mute music"
+      title="Play or mute music"
+    >
+      <svg id="vol-icon" viewBox="0 0 24 24" aria-hidden="true"></svg>
+    </button>
+    <span id="audio-dot" class="audio-dot" aria-hidden="true"></span>
+    <input
+      id="volume-slider"
+      class="volume-slider"
+      type="range"
+      min="0"
+      max="100"
+      step="1"
+      value="30"
+      aria-label="Music volume"
+    />
+    <span id="volume-value" class="volume-value">30%</span>
+  </div>
+
+  <!-- Copy feedback toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
