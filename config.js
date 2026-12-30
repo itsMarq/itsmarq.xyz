@@ -33,6 +33,45 @@ window.SITE_CONFIG = {
     volumeLabel: "Music volume"
   },
 
+  easterEggs: {
+    enabled: true,              // false = disable editable bio & hidden commands
+    maxLength: 28,              // max characters allowed in the editable bio
+    allowTypingOnLoad: true,    // desktop: type/backspace directly without clicking
+    emptyResetDelay: 2400,      // ms before an empty unfocused bio resets back
+    enterToast: "saved nowhere",
+    resetToast: "",             // toast on Escape ("" = silent reset)
+    reducedMotionWarpToast: "warp skipped (reduced motion)",
+    triggers: {
+      sixSeven: {
+        // Matches: 67, 6-7, 6 7, six seven, six-seven, sixseven (cycles through toasts)
+        toasts: [
+          "6-7 🤷",
+          "six sevennn",
+          "6... 7... you know the gesture",
+          "still not escaping 67"
+        ]
+      },
+      wysi: {
+        // Matches: 727, osu, osu!
+        toast: "WYSI"
+      },
+      warp: {
+        // Matches: warp, hyper, space
+        toast: "warp engaged",
+        durationMs: 3200,
+        meteors: 7
+      },
+      sudo: {
+        // Matches: sudo, admin, itsmarq
+        toast: "nice try"
+      },
+      help: {
+        // Matches: help
+        toast: "no commands here"
+      }
+    }
+  },
+
   // layout: "icons" (large square tiles) or "cards" (wider tiles with handle/tag)
   // type:   "link" (opens url in a new tab) or "copy" (copies value to clipboard)
   categories: [

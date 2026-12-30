@@ -109,6 +109,10 @@
     let rafId = null;
     let lastTime = 0;
     let stopped = false;
+    let warpUntil = 0;
+    let warpDuration = 3200;
+    let warpBoost = 0;
+    let burstTimers = [];
 
     // Smoothed pointer parallax target (-1 to 1)
     let targetPx = 0;
@@ -214,12 +218,24 @@
         currentPy += (targetPy - currentPy) * ease;
       }
 
+      // Warp speed envelope (only active briefly when triggered by easter egg)
+      const nowMs = timeSec * 1000;
+      const warpTarget = !prefersReducedMotion && nowMs < warpUntil
+        ? Math.min(1, (warpUntil - nowMs) / Math.max(400, warpDuration * 0.45))
+        : 0;
+      if (dt > 0) {
+        const warpEase = warpTarget > warpBoost ? 1 - Math.exp(-dt * 9) : 1 - Math.exp(-dt * 2.8);
+        warpBoost += (warpTarget - warpBoost) * warpEase;
+        if (warpBoost < 0.004 && warpTarget === 0) warpBoost = 0;
+      }
+      const frameSpeed = 1 + warpBoost * 11;
+
       // Stars
       for (let i = 0; i < stars.length; i++) {
         const s = stars[i];
         if (!prefersReducedMotion && dt > 0) {
-          s.x -= s.driftX * dt;
-          s.y += s.driftY * dt;
+          s.x -= s.driftX * frameSpeed * dt;
+          s.y += s.driftY * frameSpeed * dt;
           if (s.x < -8) s.x = width + 8;
           if (s.y > height + 8) s.y = -8;
         }
@@ -227,7 +243,7 @@
         const twinkle = prefersReducedMotion
           ? 1
           : 0.62 + 0.38 * Math.sin(timeSec * s.twinkleSpeed + s.twinklePhase);
-        const alpha = Math.min(1, s.baseAlpha * twinkle);
+        const alpha = Math.min(1, s.baseAlpha * (twinkle + warpBoost * 0.25));
 
         const drawX = s.x - currentPx * (s.depth * 24);
         const drawY = s.y - currentPy * (s.depth * 24);
@@ -235,6 +251,23 @@
         // Wrap parallax overflow cleanly
         const px = ((drawX % (width + 48)) + (width + 48)) % (width + 48) - 24;
         const py = ((drawY % (height + 48)) + (height + 48)) % (height + 48) - 24;
+
+        if (warpBoost > 0.04) {
+          const mag = Math.hypot(s.driftX, s.driftY) || 1;
+          const streak = warpBoost * s.depth * 26;
+          const sx = px + (s.driftX / mag) * streak;
+          const sy = py - (s.driftY / mag) * streak;
+          const sg = ctx.createLinearGradient(px, py, sx, sy);
+          sg.addColorStop(0, `rgba(255, 255, 255, ${Math.min(1, alpha * 0.9)})`);
+          sg.addColorStop(1, "rgba(255, 255, 255, 0)");
+          ctx.strokeStyle = sg;
+          ctx.lineWidth = Math.max(0.75, s.size * 0.9);
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(sx, sy);
+          ctx.stroke();
+        }
 
         if (s.halo) {
           const haloR = s.size * 4.2;
@@ -255,7 +288,6 @@
 
       // Shooting stars
       if (enableShooting && dt > 0) {
-        const nowMs = timeSec * 1000;
         if (nowMs >= nextMeteorAt) {
           spawnMeteor(nowMs);
         }
@@ -348,18 +380,47 @@
       rafId = requestAnimationFrame(loop);
     }
 
-    return () => {
-      stopped = true;
-      if (rafId) cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", onResize);
-      window.removeEventListener("pointermove", onPointerMove);
-      document.removeEventListener("mouseleave", onPointerLeave);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      starfieldCanvas.classList.add("is-hidden");
+    function triggerMeteors(count = 5) {
+      if (stopped || prefersReducedMotion || spaceCfg.shootingStars === false) return false;
+      const total = Math.min(12, Math.max(1, count));
+      for (let i = 0; i < total; i++) {
+        const delay = i * (180 + Math.random() * 140);
+        const timer = setTimeout(() => {
+          if (!stopped && !document.hidden) {
+            spawnMeteor(performance.now());
+          }
+        }, delay);
+        burstTimers.push(timer);
+      }
+      return true;
+    }
+
+    function triggerWarp(durationMs = 3200, meteorCount = 7) {
+      if (stopped || prefersReducedMotion) return false;
+      warpDuration = Math.max(1200, durationMs);
+      warpUntil = performance.now() + warpDuration;
+      if (meteorCount > 0) triggerMeteors(meteorCount);
+      return true;
+    }
+
+    return {
+      stop: () => {
+        stopped = true;
+        burstTimers.forEach((t) => clearTimeout(t));
+        burstTimers = [];
+        if (rafId) cancelAnimationFrame(rafId);
+        window.removeEventListener("resize", onResize);
+        window.removeEventListener("pointermove", onPointerMove);
+        document.removeEventListener("mouseleave", onPointerLeave);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+        starfieldCanvas.classList.add("is-hidden");
+      },
+      warp: triggerWarp,
+      meteors: triggerMeteors
     };
   }
 
-  const stopStarfield = initStarfield();
+  const starfield = initStarfield();
 
   // Toast helper
   let toastTimer = null;
@@ -588,7 +649,7 @@
   if (videoSrc) {
     bgVideo.addEventListener("canplay", () => {
       bgVideo.classList.add("is-ready");
-      if (stopStarfield) stopStarfield();
+      if (starfield) starfield.stop();
     });
     bgVideo.addEventListener("error", () => {
       bgVideo.classList.add("is-hidden");
@@ -668,9 +729,28 @@
       });
   }
 
+  const eggCfg = cfg.easterEggs || {};
+  const editableBioEnabled = eggCfg.enabled === true;
+
   function unlockAudioOnGesture(event) {
     if (!audioAvailable || userPaused) return;
-    if (event.target && event.target.closest("#audio-control")) return;
+    if (event.target && event.target.closest && event.target.closest("#audio-control")) return;
+    if (editableBioEnabled) {
+      if (event.type === "pointerdown" && event.target && event.target.closest && event.target.closest(".bio")) {
+        return;
+      }
+      if (event.type === "keydown") {
+        const tag = (event.target && event.target.tagName) ? event.target.tagName.toLowerCase() : "";
+        const isBioTarget = event.target && event.target.closest && event.target.closest(".bio");
+        if (isBioTarget || tag === "input" || tag === "textarea") return;
+        const isTypingKey =
+          !event.ctrlKey && !event.metaKey && !event.altKey &&
+          (event.key.length === 1 || event.key === "Backspace" || event.key === "Delete" || event.key === "Enter" || event.key === "Escape");
+        if (isTypingKey && eggCfg.allowTypingOnLoad !== false && tag !== "a" && tag !== "button") {
+          return;
+        }
+      }
+    }
     tryStartAudio();
   }
 
@@ -728,9 +808,26 @@
   });
 
   // Typewriter animation
+  const defaultBio = String(cfg.profile.bio || "");
+  let typewriterTimer = null;
+  let typewriterDone = false;
+
+  function finishTypewriterImmediately() {
+    if (typewriterTimer) {
+      clearTimeout(typewriterTimer);
+      typewriterTimer = null;
+    }
+    if (!typewriterDone) {
+      profileBio.textContent = defaultBio;
+      typewriterDone = true;
+      if (cursorEl) cursorEl.classList.add("is-done");
+    }
+  }
+
   function startTypewriter(text) {
     if (prefersReducedMotion) {
       profileBio.textContent = text;
+      typewriterDone = true;
       return;
     }
 
@@ -738,21 +835,356 @@
     let idx = 0;
 
     function tick() {
+      if (typewriterDone) return;
       if (idx < text.length) {
         profileBio.textContent += text.charAt(idx);
         idx += 1;
-        setTimeout(tick, 90);
-      } else if (cursorEl) {
-        cursorEl.classList.add("is-done");
+        typewriterTimer = setTimeout(tick, 90);
+      } else {
+        typewriterTimer = null;
+        typewriterDone = true;
+        if (cursorEl) cursorEl.classList.add("is-done");
       }
     }
 
-    setTimeout(tick, 220);
+    typewriterTimer = setTimeout(tick, 220);
+  }
+
+  // ---------- Editable Bio Easter Egg ----------
+  function initEditableBio() {
+    if (!editableBioEnabled) return;
+
+    const maxLen = Math.max(8, Math.min(48, Number(eggCfg.maxLength) || 28));
+    const emptyResetDelay = Math.max(600, Number(eggCfg.emptyResetDelay) || 2400);
+    const triggers = eggCfg.triggers || {};
+    const sixSevenToasts =
+      (triggers.sixSeven && Array.isArray(triggers.sixSeven.toasts) && triggers.sixSeven.toasts.length > 0)
+        ? triggers.sixSeven.toasts
+        : ["6-7 🤷"];
+
+    bioContainer.classList.add("is-editable");
+    profileBio.setAttribute("contenteditable", "true");
+    profileBio.setAttribute("role", "textbox");
+    profileBio.setAttribute("aria-label", defaultBio);
+    profileBio.setAttribute("spellcheck", "false");
+    profileBio.setAttribute("autocapitalize", "off");
+    profileBio.setAttribute("autocomplete", "off");
+    profileBio.setAttribute("autocorrect", "off");
+    profileBio.setAttribute("enterkeyhint", "done");
+
+    let emptyTimer = null;
+    let typingTimer = null;
+    let effectTimer = null;
+    let bufferResetTimer = null;
+    let typedBuffer = "";
+    let sixSevenCount = 0;
+    let lastFire = { id: "", at: 0 };
+
+    function sanitizeText(raw) {
+      return String(raw || "").replace(/[\r\n]+/g, " ").slice(0, maxLen);
+    }
+
+    function placeCaretAtEnd(el) {
+      try {
+        const range = document.createRange();
+        const sel = window.getSelection();
+        range.selectNodeContents(el);
+        range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      } catch (_) {}
+    }
+
+    function triggerBioEffect(cls, durationMs) {
+      bioContainer.classList.remove("is-meme-67", "is-easter-flash");
+      void bioContainer.offsetWidth;
+      bioContainer.classList.add(cls);
+      clearTimeout(effectTimer);
+      effectTimer = setTimeout(() => {
+        bioContainer.classList.remove(cls);
+      }, durationMs);
+    }
+
+    function markTypingBriefly() {
+      bioContainer.classList.add("is-typing");
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(() => {
+        bioContainer.classList.remove("is-typing");
+      }, 650);
+    }
+
+    function scheduleEmptyReset() {
+      clearTimeout(emptyTimer);
+      if (profileBio.textContent.trim() === "" && document.activeElement !== profileBio) {
+        emptyTimer = setTimeout(() => {
+          if (profileBio.textContent.trim() === "" && document.activeElement !== profileBio) {
+            profileBio.textContent = defaultBio;
+            typedBuffer = "";
+            if (cursorEl) cursorEl.classList.add("is-done");
+          }
+        }, emptyResetDelay);
+      }
+    }
+
+    function resetToDefault(showResetToast) {
+      finishTypewriterImmediately();
+      clearTimeout(emptyTimer);
+      profileBio.textContent = defaultBio;
+      typedBuffer = "";
+      if (document.activeElement === profileBio) {
+        profileBio.blur();
+      }
+      if (showResetToast && eggCfg.resetToast) {
+        showToast(eggCfg.resetToast);
+      }
+    }
+
+    function pushTypedBuffer(chunk) {
+      typedBuffer = (typedBuffer + chunk.toLowerCase()).slice(-24);
+      clearTimeout(bufferResetTimer);
+      bufferResetTimer = setTimeout(() => {
+        typedBuffer = "";
+      }, 2800);
+    }
+
+    function fireTrigger(id, isEnter) {
+      const now = Date.now();
+      if (!isEnter && lastFire.id === id && now - lastFire.at < 1500) {
+        return true;
+      }
+      lastFire = { id, at: now };
+
+      if (id === "sixSeven") {
+        const msg = sixSevenToasts[sixSevenCount % sixSevenToasts.length];
+        sixSevenCount += 1;
+        showToast(msg);
+        triggerBioEffect("is-meme-67", 1200);
+        if (starfield) starfield.meteors(2);
+        return true;
+      }
+
+      if (id === "wysi") {
+        showToast((triggers.wysi && triggers.wysi.toast) || "WYSI");
+        triggerBioEffect("is-easter-flash", 700);
+        return true;
+      }
+
+      if (id === "warp") {
+        const dur = (triggers.warp && Number(triggers.warp.durationMs)) || 3200;
+        const count = (triggers.warp && Number(triggers.warp.meteors)) || 7;
+        const ran = starfield ? starfield.warp(dur, count) : false;
+        showToast(
+          ran
+            ? ((triggers.warp && triggers.warp.toast) || "warp engaged")
+            : (eggCfg.reducedMotionWarpToast || "warp skipped (reduced motion)")
+        );
+        triggerBioEffect("is-easter-flash", 700);
+        return true;
+      }
+
+      if (id === "sudo") {
+        showToast((triggers.sudo && triggers.sudo.toast) || "nice try");
+        triggerBioEffect("is-easter-flash", 700);
+        return true;
+      }
+
+      if (id === "help") {
+        showToast((triggers.help && triggers.help.toast) || "no commands here");
+        triggerBioEffect("is-easter-flash", 700);
+        return true;
+      }
+
+      return false;
+    }
+
+    function matchTriggers(fullText, buffer, isEnter) {
+      const fullNorm = fullText.trim().toLowerCase();
+      const bufNorm = buffer.trim().toLowerCase();
+      const candidates = isEnter ? [fullNorm] : [fullNorm, bufNorm];
+
+      for (let i = 0; i < candidates.length; i++) {
+        const s = candidates[i];
+        if (!s) continue;
+        if (triggers.sixSeven !== false && (/(?:^|\D)6[\s-]?7$/.test(s) || /(?:^|[^a-z])six[\s-]?seven$/.test(s))) {
+          return fireTrigger("sixSeven", isEnter);
+        }
+        if (triggers.wysi !== false && (/(?:^|\D)727$/.test(s) || /(?:^|[^a-z])osu!?$/.test(s))) {
+          return fireTrigger("wysi", isEnter);
+        }
+        if (triggers.warp !== false && /(?:^|[^a-z])(warp|hyper|space)$/.test(s)) {
+          return fireTrigger("warp", isEnter);
+        }
+        if (triggers.sudo !== false && /(?:^|[^a-z])(sudo|admin|itsmarq)$/.test(s)) {
+          return fireTrigger("sudo", isEnter);
+        }
+        if (triggers.help !== false && /(?:^|[^a-z])help$/.test(s)) {
+          return fireTrigger("help", isEnter);
+        }
+      }
+      return false;
+    }
+
+    function handleEnter(blurAfter) {
+      finishTypewriterImmediately();
+      const current = profileBio.textContent.trim();
+      if (!current) {
+        resetToDefault(false);
+        return;
+      }
+      const matched = matchTriggers(current, typedBuffer, true);
+      if (!matched && eggCfg.enterToast) {
+        showToast(eggCfg.enterToast);
+        triggerBioEffect("is-easter-flash", 550);
+      }
+      if (blurAfter && document.activeElement === profileBio) {
+        profileBio.blur();
+      }
+    }
+
+    // Focus / tap on the bio (works on mobile & desktop)
+    bioContainer.addEventListener("pointerdown", () => {
+      finishTypewriterImmediately();
+    });
+
+    profileBio.addEventListener("focus", () => {
+      finishTypewriterImmediately();
+      clearTimeout(emptyTimer);
+      bioContainer.classList.add("is-focused");
+    });
+
+    profileBio.addEventListener("blur", () => {
+      bioContainer.classList.remove("is-focused", "is-typing");
+      const clean = sanitizeText(profileBio.textContent);
+      if (profileBio.textContent !== clean) {
+        profileBio.textContent = clean;
+      }
+      scheduleEmptyReset();
+    });
+
+    profileBio.addEventListener("paste", (e) => {
+      e.preventDefault();
+      finishTypewriterImmediately();
+      const text = (e.clipboardData || window.clipboardData).getData("text/plain") || "";
+      const cleanPaste = text.replace(/[\r\n]+/g, " ");
+      const remaining = maxLen - profileBio.textContent.length;
+      if (remaining <= 0) return;
+      const insert = cleanPaste.slice(0, remaining);
+      if (!insert) return;
+      try {
+        document.execCommand("insertText", false, insert);
+      } catch (_) {
+        profileBio.textContent = sanitizeText(profileBio.textContent + insert);
+        placeCaretAtEnd(profileBio);
+      }
+      pushTypedBuffer(insert);
+      matchTriggers(profileBio.textContent, typedBuffer, false);
+    });
+
+    profileBio.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleEnter(true);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        resetToDefault(true);
+        return;
+      }
+      if (e.key === "Backspace" || e.key === "Delete") {
+        typedBuffer = "";
+        return;
+      }
+      if (e.key.length === 1) {
+        const sel = window.getSelection();
+        const hasSelection = sel && !sel.isCollapsed;
+        if (!hasSelection && profileBio.textContent.length >= maxLen) {
+          e.preventDefault();
+        }
+      }
+    });
+
+    profileBio.addEventListener("input", (e) => {
+      finishTypewriterImmediately();
+      const raw = profileBio.textContent;
+      const clean = sanitizeText(raw);
+      if (raw !== clean) {
+        profileBio.textContent = clean;
+        placeCaretAtEnd(profileBio);
+      }
+      if (e.inputType && e.inputType.startsWith("delete")) {
+        typedBuffer = "";
+      } else if (e.data) {
+        pushTypedBuffer(e.data);
+      } else {
+        typedBuffer = clean.slice(-24).toLowerCase();
+      }
+      matchTriggers(clean, typedBuffer, false);
+    });
+
+    // Desktop shortcut: allow typing/backspacing immediately without clicking the bio first
+    if (eggCfg.allowTypingOnLoad !== false) {
+      document.addEventListener("keydown", (e) => {
+        if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (document.activeElement === profileBio) return;
+
+        const target = e.target;
+        const tag = target && target.tagName ? target.tagName.toLowerCase() : "";
+        if (tag === "input" || tag === "textarea" || tag === "select" || (target && target.isContentEditable)) {
+          return;
+        }
+        // Keep keyboard accessibility on links and buttons intact
+        if ((tag === "a" || tag === "button") && (e.key === " " || e.key === "Enter")) {
+          return;
+        }
+
+        if (e.key === "Escape") {
+          if (profileBio.textContent !== defaultBio) {
+            e.preventDefault();
+            resetToDefault(true);
+          }
+          return;
+        }
+
+        if (e.key === "Enter") {
+          if (profileBio.textContent !== defaultBio || typedBuffer.length > 0) {
+            e.preventDefault();
+            handleEnter(false);
+          }
+          return;
+        }
+
+        if (e.key === "Backspace") {
+          e.preventDefault();
+          finishTypewriterImmediately();
+          profileBio.textContent = profileBio.textContent.slice(0, -1);
+          typedBuffer = "";
+          markTypingBriefly();
+          scheduleEmptyReset();
+          return;
+        }
+
+        if (e.key.length === 1) {
+          if (e.key === " " && !typewriterDone) return;
+          e.preventDefault();
+          finishTypewriterImmediately();
+          if (profileBio.textContent.length < maxLen) {
+            profileBio.textContent += e.key;
+          }
+          pushTypedBuffer(e.key);
+          markTypingBriefly();
+          scheduleEmptyReset();
+          matchTriggers(profileBio.textContent, typedBuffer, false);
+        }
+      });
+    }
   }
 
   // Trigger entrance immediately on load
   requestAnimationFrame(() => {
     document.body.classList.add("is-ready");
-    startTypewriter(cfg.profile.bio);
+    startTypewriter(defaultBio);
+    initEditableBio();
   });
 })();
