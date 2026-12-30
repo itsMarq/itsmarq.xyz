@@ -84,7 +84,7 @@ window.SITE_CONFIG = {
         { name: "YouTube", handle: "@itsMarq67", icon: "youtube", type: "link", url: "https://youtube.com/@itsMarq67" },
         { name: "Twitch", handle: "JustMarqX", icon: "twitch", type: "link", url: "https://twitch.tv/JustMarqX" },
         { name: "Instagram", handle: "@m.sutara33", icon: "instagram", type: "link", url: "https://instagram.com/m.sutara33" },
-        { name: "Instagram 2", label: "Instagram", handle: "@jasommareq", icon: "instagram", badge: "2", type: "link", url: "https://instagram.com/jasommareq" },
+        { name: "Instagram 2", label: "Instagram", handle: "@itsMarq67", icon: "instagram", badge: "2", type: "link", url: "https://instagram.com/itsMarq67" },
         { name: "Snapchat", handle: "m.sutara33", icon: "snapchat", type: "link", url: "https://snapchat.com/add/m.sutara33" },
         { name: "TikTok", handle: "@m.sutara33", icon: "tiktok", type: "link", url: "https://tiktok.com/@m.sutara33" },
         { name: "Reddit", handle: "u/MkingSK", icon: "reddit", type: "link", url: "https://reddit.com/u/MkingSK" },
