@@ -68,13 +68,14 @@ window.SITE_CONFIG = {
       title: "Gaming",
       layout: "cards",
       items: [
-        { name: "Steam", handle: "JustMarq", icon: "steam", type: "link", url: "https://steamcommunity.com/id/JustMarq" },
-        { name: "NameMC", handle: "itsMarq.4", icon: "namemc", type: "link", url: "https://namemc.com/itsMarq.4" },
+        { name: "Steam", handle: "mrx", icon: "steam", type: "link", url: "https://steamcommunity.com/id/JustMarq" },
+        { name: "NameMC", handle: "itsMarq", icon: "namemc", type: "link", url: "https://namemc.com/itsMarq.4" },
         { name: "Riot", icon: "riotgames", type: "copy", value: "POPSTAR#1337" },
         // Empty values are automatically hidden until you fill them in
-        { name: "Epic Games", icon: "epicgames", type: "copy", value: "" },
+        { name: "Epic Games", icon: "epicgames", type: "copy", value: "P O P S T A R ッ" },
         { name: "Battle.net", icon: "battledotnet", type: "copy", value: "" },
-        { name: "Ubisoft", icon: "ubisoft", type: "copy", value: "" }
+        { name: "Ubisoft", icon: "ubisoft", type: "copy", value: "POPSTAR." },
+        { name: "osu!", handle: "Mk1ng", icon: "circle", type: "link", url: "https://osu.ppy.sh/users/16785515"  },
       ]
     }
   ]
