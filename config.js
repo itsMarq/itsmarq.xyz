@@ -75,7 +75,7 @@ window.SITE_CONFIG = {
         { name: "Epic Games", icon: "epicgames", type: "copy", value: "P O P S T A R ッ" },
         { name: "Battle.net", icon: "battledotnet", type: "copy", value: "" },
         { name: "Ubisoft", icon: "ubisoft", type: "copy", value: "POPSTAR." },
-        { name: "osu!", handle: "Mk1ng", icon: "circle", type: "link", url: "https://osu.ppy.sh/users/16785515"  },
+        { name: "osu!", handle: "Mk1ng", icon: "osu", type: "link", url: "https://osu.ppy.sh/users/16785515"  },
       ]
     }
   ]
